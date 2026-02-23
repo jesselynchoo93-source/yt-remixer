@@ -1074,6 +1074,59 @@ function exportAll() {
   URL.revokeObjectURL(url);
 }
 
+// ── RETRY THUMBNAIL ──
+async function retryThumbnail(resultIdx) {
+  const base = getWebhookBase();
+  if (!base) { alert('Set your webhook URL first'); return; }
+
+  const r = state.remixResults[resultIdx];
+  if (!r) return;
+
+  // Update button to show loading
+  const btns = document.querySelectorAll('.btn-generate-thumb');
+  if (btns[resultIdx]) {
+    btns[resultIdx].textContent = 'Generating...';
+    btns[resultIdx].disabled = true;
+  }
+
+  try {
+    const res = await fetch(`${base}/remix-videos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        videos: [{
+          videoId: r.videoId,
+          title: r.originalTitle,
+          thumbnail: r.originalThumbnail,
+          channelTitle: r.channelTitle
+        }],
+        userPhotos: state.userPhotos
+      })
+    });
+
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    let remix = null;
+    if (data.remixes && data.remixes[0]) remix = data.remixes[0];
+    else if (Array.isArray(data) && data[0]) remix = data[0];
+    else remix = data;
+
+    if (remix && remix.remixedThumbnail) {
+      state.remixResults[resultIdx].remixedThumbnail = remix.remixedThumbnail;
+      state.remixResults[resultIdx].remixedThumbnailMime = remix.remixedThumbnailMime || 'image/png';
+      state.remixResults[resultIdx].success = true;
+    }
+    renderRemixResults();
+  } catch (err) {
+    alert('Thumbnail generation failed: ' + err.message);
+    if (btns[resultIdx]) {
+      btns[resultIdx].textContent = 'Generate Thumbnail';
+      btns[resultIdx].disabled = false;
+    }
+  }
+}
+
 // ── UTILS ──
 function escapeHtml(str) {
   const div = document.createElement('div');
